@@ -71,9 +71,9 @@ class SISA:
         self.models[s] = model
 
 
-    def predict_prob(self, X):
+    def predict_proba(self, X):
         #average the shard models' predicted probabilities
-        return np.mean([m.predict_prob(X) for m in self.models], axis=0)
+        return np.mean([m.predict_proba(X) for m in self.models], axis=0)
 
     def predict(self, X):
         if self.aggregation == "average":
