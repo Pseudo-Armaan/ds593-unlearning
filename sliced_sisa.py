@@ -50,7 +50,7 @@ class SlicedSISA(SISA):
             raise ValueError(f"Shard {s} has only one class left; cannot train.")
 
         if start_slice == 0:
-            model = SGDClassifier(loss="log_loss", random_state=self.seed)
+            model = SGDClassifier(loss="log_loss", average=True, random_state=self.seed)
             sh["checkpoints"] = []
         else:
             model = copy.deepcopy(sh["checkpoints"][start_slice - 1])
