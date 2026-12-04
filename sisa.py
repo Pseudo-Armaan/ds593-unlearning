@@ -10,8 +10,8 @@ class SISA:
     A deletion retrains only the shards that held the deleted records."""
 
     def __init__(self, n_shards=5, strategy="random", aggregation="vote", seed=0):
-        if strategy not in ("random", "stratified"):
-            raise ValueError("strategy must be 'random' or 'stratified'")
+        if strategy not in ("random", "stratified", "feature"):
+            raise ValueError("strategy must be 'random', 'stratified' or 'feature'")
         if aggregation not in ("vote", "average"):
             raise ValueError("aggregation must be 'vote' or 'average'")
         
@@ -25,7 +25,16 @@ class SISA:
         rng = np.random.default_rng(self.seed)
         n = len(y)
         assign = np.empty(n, dtype=int)
-        if self.strategy == "random":
+        if self.strategy == "feature":
+            # Split a numeric feature (age in our case) into n_shards equal-size ranges:
+            # shard 0 is lowest values, shard n_shards-1 is highest values.
+            cuts = np.linspace(0, 1, self.n_shards + 1)[1:-1]
+            self.bin_edges = np.quantile(shard_by, cuts) # feature values at those points
+            assign = np.searchsorted(self.bin_edges, shard_by, side="right")
+            sizes = np.bincount(assign, minlength=self.n_shards)
+            if (sizes == 0).any():
+                raise ValueError(f"Some shards are empty (sizes {sizes.tolist()}); ") #feature has too few distinct values for the current num of shards
+        elif self.strategy == "random":
             assign[rng.permutation(n)] = np.arange(n) % self.n_shards
         else:
             for c in np.unique(y):
@@ -34,6 +43,10 @@ class SISA:
         return assign
 
     def fit(self, X, y, ids, shard_by=None): 
+        if self.strategy == "feature":
+            if shard_by is None or len(shard_by) != len(y):
+                raise ValueError("strategy='feature' needs shard_by")
+            shard_by = np.asarray(shard_by)
         assign = self._assign_shards(y, shard_by)
         self.shards = []
         for s in range(self.n_shards):
