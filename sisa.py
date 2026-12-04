@@ -116,6 +116,12 @@ if __name__ == "__main__":
     model = SISA(n_shards=5).fit(X_train, y_train, ids)
     print("Before deletion:", evaluate(model, X_test, y_test))
 
+    #scaling keeps the order of ages)
+    age_model = SISA(n_shards=5, strategy="feature").fit(X_train, y_train, ids, shard_by=X_train[:, 0])
+    print("Age-sharded:", evaluate(age_model, X_test, y_test))
+    for s, sh in enumerate(age_model.shards):
+        print(f"  shard {s}: {len(sh['ids'])} records, share >50K = {sh['y'].mean():.3f}")
+
     rng = np.random.default_rng(0)  # same seed as baseline
     to_delete = rng.choice(ids, size=10, replace=False)
     times = [model.delete([rid]) for rid in to_delete]
