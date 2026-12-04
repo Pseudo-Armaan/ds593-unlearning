@@ -20,7 +20,7 @@ class SISA:
         self.aggregation = aggregation 
         self.seed = seed
 
-    def _assign_shards(self, y):
+    def _assign_shards(self, y, shard_by=None):
         """Returns an array giving the shard number of each record."""
         rng = np.random.default_rng(self.seed)
         n = len(y)
@@ -33,9 +33,8 @@ class SISA:
                 assign[idx] = np.arange(len(idx)) % self.n_shards
         return assign
 
-    def fit(self, X, y, ids):
-        assign = self._assign_shards(y)
-
+    def fit(self, X, y, ids, shard_by=None): 
+        assign = self._assign_shards(y, shard_by)
         self.shards = []
         for s in range(self.n_shards):
             mask = assign == s
