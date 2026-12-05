@@ -60,7 +60,6 @@ class SISA:
         for s in range(self.n_shards):
             self._train_shard(s)
         return self
-        return self
 
     def _train_shard(self, s):
         X, y = self.shards[s]["X"], self.shards[s]["y"]
