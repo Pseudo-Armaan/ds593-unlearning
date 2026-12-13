@@ -1,0 +1,4 @@
+method,n_shards,seed,train_acc,test_acc,fit_s,delete_s,auc_deleted_before,auc_deleted_after,auc_kept_after
+full_retrain,1,0,0.928,0.824,0.44,0.45,0.5625,0.486,0.5886
+fine_tune,1,0,0.928,0.824,0.48,0.03,0.5625,0.592,0.5829
+sisa,5,0,0.859,0.8397,0.47,0.48,0.4809,0.4681,0.5112
