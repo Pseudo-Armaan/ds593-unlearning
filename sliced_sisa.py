@@ -2,7 +2,7 @@ import copy
 import time
 import numpy as np
 from sklearn.linear_model import SGDClassifier
-from sisa import SISA
+from sisa import SISA, balanced_groups
 
 
 class SlicedSISA(SISA):
@@ -35,8 +35,13 @@ class SlicedSISA(SISA):
         sh = self.shards[s]
         rng = np.random.default_rng([self.seed, s])
         n = len(sh["ids"])
-        sh["slice"] = np.empty(n, dtype=int)
-        sh["slice"][rng.permutation(n)] = np.arange(n) % self.n_slices
+        if self.user_of is None:
+            sh["slice"] = np.empty(n, dtype=int)
+            sh["slice"][rng.permutation(n)] = np.arange(n) % self.n_slices
+        else:
+            #each user's records go in one slice, so deleting a user still restarts from one checkpoint
+            users = np.array([self.user_of[rid] for rid in sh["ids"].tolist()])
+            sh["slice"] = balanced_groups(users, self.n_slices, rng)
         sh["checkpoints"] = []
 
     def _train_shard(self, s, start_slice=0):
