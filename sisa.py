@@ -4,6 +4,22 @@ from sklearn.linear_model import LogisticRegression
 from data import load_adult
 from baseline import evaluate
 
+def balanced_groups(group_ids, n_bins, rng):
+    """Assign groups to represent users with multiple records to n_bins bins. Every record of a group will be
+    in the same bin. Returns the bin number of each record."""
+    groups, inverse, counts = np.unique(group_ids, return_inverse=True, return_counts=True)
+    if len(groups) < n_bins:
+        raise ValueError(f"Only {len(groups)} users for {n_bins} bins; every bin needs at least one user.")
+    order = rng.permutation(len(groups))
+    order = order[np.argsort(-counts[order], kind="stable")]
+    load = np.zeros(n_bins, dtype=int)
+    bin_of_group = np.empty(len(groups), dtype=int)
+    for g in order:
+        b = int(np.argmin(load))
+        bin_of_group[g] = b
+        load[b] += counts[g]
+    return bin_of_group[inverse]
+
 
 class SISA:
     """Data split into disjoint shards, one model per shard.
@@ -42,13 +58,32 @@ class SISA:
                 assign[idx] = np.arange(len(idx)) % self.n_shards
         return assign
 
-    def fit(self, X, y, ids, shard_by=None): 
+    def fit(self, X, y, ids, shard_by=None, user_ids=None, sources=None): 
+        """
+        user_ids: optionally, user each record belongs to
+        When given, all of a user's records go into the same shard, so deleting a user still retrains only one shard
+
+        sources: optionally in combination with user_ids, where each record came from
+        Allows a user to delete their data from one source only
+        """
         if self.strategy == "feature":
             if shard_by is None or len(shard_by) != len(y):
                 raise ValueError("strategy='feature' needs shard_by")
             shard_by = np.asarray(shard_by)
-        assign = self._assign_shards(y, shard_by)
+        if sources is not None and user_ids is None:
+            raise ValueError("sources needs user_ids")
+        if user_ids is not None:
+            user_ids = np.asarray(user_ids)
+            if len(user_ids) != len(y):
+                raise ValueError("user_ids needs one value per record")
+            if self.strategy != "random":
+                raise ValueError("user_ids is only supported with strategy='random'")
+            assign = balanced_groups(user_ids, self.n_shards, np.random.default_rng(self.seed))
+        else:
+            assign = self._assign_shards(y, shard_by)
+        self._index_users(ids, user_ids, sources)
         self.shards = []
+
         for s in range(self.n_shards):
             mask = assign == s
             self.shards.append({"X": X[mask], "y": y[mask], "ids": ids[mask]})
@@ -60,6 +95,21 @@ class SISA:
         for s in range(self.n_shards):
             self._train_shard(s)
         return self
+    
+    def _index_users(self, ids, user_ids, sources):
+        """lookups for user-level deletion: record -> user, user -> records, record -> source."""
+        self.user_of, self.records_of, self.source_of = None, None, None
+        if user_ids is None:
+            return
+        self.user_of = dict(zip(ids.tolist(), user_ids.tolist()))
+        self.records_of = {}
+        for rid, user in self.user_of.items():
+            self.records_of.setdefault(user, []).append(rid)
+        if sources is not None:
+            sources = np.asarray(sources)
+            if len(sources) != len(ids):
+                raise ValueError("sources needs one value per record")
+            self.source_of = dict(zip(ids.tolist(), sources.tolist()))
 
     def _train_shard(self, s):
         X, y = self.shards[s]["X"], self.shards[s]["y"]
@@ -106,6 +156,27 @@ class SISA:
             self._train_shard(s)
         return time.perf_counter() - start
 
+    def delete_user(self, user, source=None):
+        """forget all of a user's records, or only those from one source (requires fit(..., user_ids=...))
+        returns retrain time in seconds."""
+        if self.records_of is None:
+            raise ValueError("delete_user needs fit(..., user_ids=...)")
+        if source is not None and self.source_of is None:
+            raise ValueError("deleting by source needs fit(..., sources=...)")
+        current = [rid for rid in self.records_of.get(user, []) if rid in self.shard_of]
+        if source is None:
+            to_delete = current
+        else:
+            to_delete = [rid for rid in current if self.source_of[rid] == source]
+        gone = set(to_delete)
+        remaining = [rid for rid in current if rid not in gone]
+        if remaining:
+            self.records_of[user] = remaining
+        else:
+            self.records_of.pop(user, None)
+        if not to_delete:
+            return 0.0
+        return self.delete(to_delete)  
 
 if __name__ == "__main__":
     from data import load_adult
