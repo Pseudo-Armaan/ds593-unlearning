@@ -40,7 +40,7 @@ from sklearn.model_selection import train_test_split
 from baseline import FullRetrain, evaluate
 from data import load_adult
 from mia import ShadowMIA
-from mia_mlp import MLPSISA, make_mlp
+from mia_mlp import MLPSISA, _SISAShadow, make_mlp
 from sisa import SISA
 from users import simulate_users
 
@@ -54,7 +54,7 @@ FULL = dict(
     # Experiment 2
     mlp_train=10_000, 
     n_targets=500,
-    mlp_shards=1,
+    mlp_shards=5,
     hidden=(256, 256),
     max_iter=200,
 )
@@ -64,7 +64,7 @@ QUICK = dict(
     n_requests=10,
     mlp_train=3_000,
     n_targets=200,
-    mlp_shards=1,
+    mlp_shards=5,
     hidden=(128, 128),
     max_iter=60,
 )
@@ -141,8 +141,12 @@ def run_source_privacy(data, cfg):
 
         X_eval, X_shadow, y_eval, y_shadow = train_test_split(
             X_test, y_test, test_size=0.5, stratify=y_test, random_state=seed)
-        attack = ShadowMIA(n_shadow=5, shadow_factory=lambda s: make_mlp(s, cfg),
-                           seed=seed).fit(X_shadow, y_shadow)
+        
+        if cfg["mlp_shards"] > 1:
+            shadow = lambda s: _SISAShadow(cfg, cfg["mlp_shards"], s)
+        else:
+            shadow = lambda s: make_mlp(s, cfg)
+        attack = ShadowMIA(n_shadow=5, shadow_factory=shadow, seed=seed).fit(X_shadow, y_shadow)
 
         def auc(model, mask):
             return attack.evaluate(model, X[mask], y[mask], X_eval, y_eval)["attack_auc"]
