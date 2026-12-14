@@ -159,24 +159,29 @@ class SISA:
     def delete_user(self, user, source=None):
         """forget all of a user's records, or only those from one source (requires fit(..., user_ids=...))
         returns retrain time in seconds."""
+        return self.delete_users([user], source=source)  
+    
+    def delete_users(self, users, source=None):
+        """a batch of deletion requests 
+        returns retrain time."""
         if self.records_of is None:
-            raise ValueError("delete_user needs fit(..., user_ids=...)")
+            raise ValueError("delete_users needs fit(..., user_ids=...)")
         if source is not None and self.source_of is None:
             raise ValueError("deleting by source needs fit(..., sources=...)")
-        current = [rid for rid in self.records_of.get(user, []) if rid in self.shard_of]
-        if source is None:
-            to_delete = current
-        else:
-            to_delete = [rid for rid in current if self.source_of[rid] == source]
-        gone = set(to_delete)
-        remaining = [rid for rid in current if rid not in gone]
-        if remaining:
-            self.records_of[user] = remaining
-        else:
-            self.records_of.pop(user, None)
+        to_delete = []
+        for user in users:
+            current = [rid for rid in self.records_of.get(user, []) if rid in self.shard_of]
+            chosen = current if source is None else [r for r in current if self.source_of[r] == source]
+            gone = set(chosen)
+            remaining = [rid for rid in current if rid not in gone]
+            if remaining:
+                self.records_of[user] = remaining
+            else:
+                self.records_of.pop(user, None)
+            to_delete += chosen
         if not to_delete:
             return 0.0
-        return self.delete(to_delete)  
+        return self.delete(to_delete)
 
 if __name__ == "__main__":
     from data import load_adult
