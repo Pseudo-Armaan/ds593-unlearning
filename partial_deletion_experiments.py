@@ -16,7 +16,7 @@ Experiment 1: deletion cost (using logistic regression)
     full retraining        baseline
     for two kinds of request: delete the whole user, or only their source1 records.
 
-Experiment 6: does deleting one source make the model forget the person? (MLP target)
+Experiment 2: does deleting one source make the model forget the person? (MLP target)
     Attack the source1 records of target users (a) before deletion, (b) after deleting only
     source1, (c) after deleting the whole user, for both
     similar users: a user's records are similar profiles (same label, nearest neighbours) and
