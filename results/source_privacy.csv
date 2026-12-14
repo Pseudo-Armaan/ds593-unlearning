@@ -1,0 +1,7 @@
+seed,grouping,n_targets,n_shards,dist_to_own_remaining_record,auc_source1_before,auc_source1_after_source_delete,auc_other_sources_after_source_delete,auc_source1_after_user_delete
+0,lookalike,500,5,0.9185582578491981,0.5154,0.4828,0.5129,0.5137
+0,random,500,5,3.518024031743935,0.5254,0.4879,0.5311,0.482
+1,lookalike,500,5,0.9629083039922947,0.5285,0.5177,0.541,0.5286
+1,random,500,5,3.4404806019608243,0.5373,0.4929,0.5263,0.5268
+2,lookalike,500,5,0.9265745097946427,0.549,0.4997,0.5518,0.4514
+2,random,500,5,3.554102769513957,0.5302,0.4944,0.526,0.4971
