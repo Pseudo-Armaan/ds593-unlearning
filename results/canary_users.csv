@@ -1,0 +1,7 @@
+seed,grouping,n_users,auc_before,auc_after_source1_delete,auc_after_whole_user_delete
+0,lookalike,100,0.6757,0.558,0.4682
+0,random,100,0.6316,0.4182,0.4113
+1,lookalike,100,0.7072,0.6231,0.508
+1,random,100,0.6844,0.4794,0.4878
+2,lookalike,100,0.7763,0.6773,0.5811
+2,random,100,0.7725,0.5677,0.5642
