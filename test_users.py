@@ -2,24 +2,56 @@
 #Uses synthetic data where each simulated user owns several records from different sources.
 import numpy as np
 from sklearn.linear_model import LogisticRegression
-import warnings
 from sisa import SISA
 from sliced_sisa import SlicedSISA
 from test_sisa import make_data
-from mia_mlp import MLPSISA
 
-
-SOURCES = np.array(["source1", "source2", "source3"])
+from users import SOURCES, assign_sources, lookalike_users, random_users
 
 
 def make_users(n_records, seed=0):
-    """group records into users with 1-10 records each; give each record a source."""
-    rng = np.random.default_rng(seed)
-    sizes = rng.integers(1, 11, size=n_records)
-    user_ids = np.repeat(np.arange(len(sizes)), sizes)[:n_records]
-    sources = rng.choice(SOURCES, size=n_records)
-    return user_ids, sources
+    """random users with one record per source they use (so 1-3 records)"""
+    user_ids = random_users(n_records, seed)
+    return user_ids, assign_sources(user_ids, seed)
 
+def test_simulated_users_have_one_record_per_source():
+    users, sources = make_users(5000)
+    for u in np.unique(users)[:500]:
+        src = sources[users == u]
+        assert 1 <= len(src) <= 3 and len(set(src)) == len(src)
+
+
+def test_lookalike_users_share_label_and_are_close():
+    X, y, _ = make_data()
+    users = lookalike_users(X, y, seed=0)
+    sources = assign_sources(users, seed=0)
+    sizes = np.bincount(users)
+    assert sizes.max() <= 3 and (users >= 0).all()
+    rng = np.random.default_rng(0)
+    within, between = [], []
+    for u in np.flatnonzero(sizes >= 2)[:300]:
+        rows = np.flatnonzero(users == u)
+        assert len(set(y[rows])) == 1 # same income label
+        assert len(set(sources[rows])) == len(rows) # one record/source
+        within.append(np.linalg.norm(X[rows[0]] - X[rows[1]]))
+        between.append(np.linalg.norm(X[rows[0]] - X[rng.integers(len(y))]))
+    assert np.mean(within) < 0.7 * np.mean(between) # much closer than random pairs
+
+
+def test_delete_users_batch_retrains_each_shard_once():
+    X, y, ids = make_data()
+    users, sources = make_users(len(y))
+    m = SISA(n_shards=5).fit(X, y, ids, user_ids=users, sources=sources)
+    calls = []
+    original = m._train_shard
+    m._train_shard = lambda s: (calls.append(s), original(s))
+    batch = [1, 2, 3, 4, 5, 6, 7, 8]
+    m.delete_users(batch, source="source1")
+    assert len(calls) == len(set(calls)) # no shard retrained twice
+    all_ids = np.concatenate([sh["ids"] for sh in m.shards])
+    gone = np.isin(users, batch) & (sources == "source1")
+    kept = np.isin(users, batch) & (sources != "source1")
+    assert not np.isin(ids[gone], all_ids).any() and np.isin(ids[kept], all_ids).all()
 
 def test_each_user_lives_in_one_shard():
     X, y, ids = make_data()
@@ -34,7 +66,7 @@ def test_shard_sizes_stay_balanced():
     users, _ = make_users(len(y))
     m = SISA(n_shards=5).fit(X, y, ids, user_ids=users)
     sizes = [len(sh["ids"]) for sh in m.shards]
-    assert max(sizes) - min(sizes) <= 10 # at most one user's worth of records apart
+    assert max(sizes) - min(sizes) <= 3 # <=1 user's worth of records apart
 
 
 def test_delete_user_retrains_one_shard_and_removes_everything():
@@ -53,7 +85,7 @@ def test_delete_user_retrains_one_shard_and_removes_everything():
 
 
 def test_delete_user_is_exact():
-    # retrained shard equals a fresh model trained on that shard without the user
+    """retrained shard equals a fresh model trained on that shard without the user"""
     X, y, ids = make_data()
     users, _ = make_users(len(y))
     m = SISA(n_shards=5).fit(X, y, ids, user_ids=users)
@@ -92,7 +124,7 @@ def test_unknown_or_repeated_user_is_harmless():
 
 
 def test_record_deletes_and_user_deletes_mix():
-    #deleting one record directly and then the rest of that user still removes everything
+    """deleting one record directly and then the rest of that user still removes everything"""
     X, y, ids = make_data()
     users, _ = make_users(len(y))
     m = SISA(n_shards=5).fit(X, y, ids, user_ids=users)
@@ -135,7 +167,8 @@ def test_sliced_keeps_each_user_in_one_slice_and_stays_exact():
 
 
 def test_mlp_subclass_still_plugs_in():
-    # user-level deletion must still work with MLPSISA (mia_mlp.py) even though it overrides _train_shard
+    """MLPSISA (mia_mlp.py) overrides _train_shard, user-level deletion must still work with it"""
+    from mia_mlp import MLPSISA
     cfg = dict(hidden=(16,), max_iter=20)
     X, y, ids = make_data(n=1500)
     users, _ = make_users(len(y))
@@ -157,6 +190,7 @@ def test_other_strategies_refuse_user_ids():
 
 
 if __name__ == "__main__":
+    import warnings
     warnings.filterwarnings("ignore")
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
