@@ -109,8 +109,40 @@ def fig_mia(mia):
     save(fig, "fig3_mia")
 
 
+def fig_user_deletion(d):
+    """Whole-user deletion: record-level vs user-level SISA (from partial_deletion_experiments.py)."""
+    d = d[d["request"] == "whole_user"]
+    fig, (a, b) = plt.subplots(1, 2, figsize=(10, 3.8))
+    for meth, col, lab in [("record_level", ORANGE, "Record-level SISA (records scattered)"),
+                           ("user_level", BLUE, "User-level SISA (ours)")]:
+        p = d[d["method"] == meth].sort_values("n_shards")
+        x = range(len(p))
+        a.plot(x, p["shards_retrained"], marker="o", color=col, label=lab)
+        b.plot(x, p["speedup_vs_full_retrain"], marker="o", color=col, label=lab)
+        for xi, v in zip(x, p["speedup_vs_full_retrain"]):
+            b.annotate(f"{v:.1f}x", (xi, v), textcoords="offset points", xytext=(0, 7),
+                       ha="center", fontsize=8, color=col)
+    ticks = sorted(d[d["method"] == "user_level"]["n_shards"])
+    for ax in (a, b):
+        ax.set_xticks(range(len(ticks)), [str(t) for t in ticks])
+        ax.set_xlabel("Number of shards")
+    a.set_ylim(0, 2.5)
+    a.set_ylabel("Shards retrained per request")
+    a.set_title("Shards retrained per whole-user deletion", loc="left", fontweight="bold")
+    b.axhline(1, color=REF, ls="--", lw=1.2, label="Full retraining")
+    b.set_ylim(0, 45)
+    b.set_ylabel("Speed-up vs full retraining")
+    b.set_title("Speed-up for whole-user deletion", loc="left", fontweight="bold")
+    a.legend(loc="lower left")
+    b.legend(loc="upper left")
+    fig.tight_layout()
+    save(fig, "fig7_user_deletion")
+
+
 if __name__ == "__main__":
     summary = pd.read_csv("results/summary.csv")
     fig_delete_time(summary)
     fig_accuracy(summary)
     fig_mia(pd.read_csv("results/mia.csv"))
+    if os.path.exists("results/user_summary.csv"):
+        fig_user_deletion(pd.read_csv("results/user_summary.csv"))
