@@ -35,6 +35,8 @@ python sliced_sisa.py                     # slicing: retraining time for 1, 4 an
 python partial_deletion_experiments.py    # whole-user vs one-source deletion
 python mia_mlp.py                         # MIA against an MLP that memorizes (10-20 min)
 python canary_audit.py                    # canary audit (5-10 min)
+python mia_overfit.py                     # MIA against a fully overfit MLP (about 7 min)
+python mia_overfit.py --dedup             # same, with exact duplicate records removed
 
 # figures (saved to figures/)
 python plots.py                           # figs 1, 2, 3 and 7 from the CSVs
@@ -73,6 +75,7 @@ Run `partial_deletion_experiments.py` before `plots.py` so that Figure 7 can be 
 5. **User-level deletion**: shards retrained and speed-up for whole-user and one-source requests, record-level vs user-level sharding.
 6. **Membership inference**: shadow-model attack AUC on deleted records before vs after deletion, for logistic regression and an MLP (0.5 = attacker cannot tell them apart from never-seen records).
 7. **Canary audit**: attack AUC on inserted canaries (records with flipped labels) before and after deletion for full retraining, SISA and fine-tuning; and per-source deletion for canary users whose other records are lookalikes or unrelated.
+8. **Fully overfit MLP**: shadow-model attack AUC before and after deletion for an MLP that fits its 2,000 training records (99.8% training accuracy), for full retraining, SISA and fine-tuning for 5, 20 and 50 epochs, with and without exact duplicate records (5 seeds).
 
 ## Outputs
 
@@ -85,6 +88,7 @@ Run `partial_deletion_experiments.py` before `plots.py` so that Figure 7 can be 
 | `user_deletion.csv`, `user_summary.csv` | `fig7_user_deletion` |
 | `source_privacy.csv` | `fig5_source_privacy` |
 | `canary_methods.csv`, `canary_users.csv` | `fig6_canary_audit` |
+| `mia_overfit.csv`, `mia_overfit_dedup.csv` | `fig8_mia_overfit`, `fig8b_mia_overfit_dedup` |
 
 Figures are saved as both `.png` and `.pdf`.
 
